@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("expense-tracker-theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedTheme;
+      }
+    } catch {
+      // Ignore storage access errors and keep system default
+    }
+  </script>
+  <title>LedgerAI — Expense Tracker</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="container header-inner">
+      <div>
+        <p class="eyebrow">Google AI Studio Powered</p>
+        <h1>LedgerAI Expense Tracker</h1>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="load-demo-btn" class="btn btn-secondary">Load Demo Data</button>
+        <button type="button" id="export-csv-btn" class="btn btn-secondary">Export CSV</button>
+        <button type="button" id="open-settings-btn" class="btn btn-primary">AI &amp; Theme Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container app-main">
+    <!-- Summary KPI Cards -->
+    <section aria-labelledby="summary-heading" class="summary-section">
+      <h2 id="summary-heading" class="visually-hidden">Spending Summary</h2>
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <p class="kpi-label">Total Spent</p>
+          <p class="kpi-value" id="kpi-total">$0.00</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Transactions</p>
+          <p class="kpi-value" id="kpi-count">0</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Average Expense</p>
+          <p class="kpi-value" id="kpi-average">$0.00</p>
+        </article>
+        <article class="kpi-card">
+          <p class="kpi-label">Top Category</p>
+          <p class="kpi-value kpi-category" id="kpi-top-category">—</p>
+        </article>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <!-- Create Expense Form -->
+      <section aria-labelledby="add-expense-heading" class="panel">
+        <h2 id="add-expense-heading">Add Expense</h2>
+        <form id="expense-form" aria-labelledby="add-expense-heading" novalidate>
+          <div class="field">
+            <label for="expense-title">Title <span aria-hidden="true">*</span></label>
+            <span id="title-hint" class="hint">Short description, e.g., Coffee, Metro Pass, Textbooks.</span>
+            <input
+              type="text"
+              id="expense-title"
+              name="title"
+              required
+              maxlength="80"
+              aria-describedby="title-hint"
+              data-error="title-error"
+              enterkeyhint="next"
+            >
+            <div id="title-error" class="error-msg">
+              <span role="img" aria-label="Error">⚠</span> Enter an expense title.
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="expense-amount">Amount ($) <span aria-hidden="true">*</span></label>
+              <span id="amount-hint" class="hint">Positive amount, e.g., 14.50.</span>
+              <input
+                type="number"
+                id="expense-amount"
+                name="amount"
+                required
+                min="0.01"
+                step="0.01"
+                inputmode="decimal"
+                aria-describedby="amount-hint"
+                data-error="amount-error"
+                enterkeyhint="next"
+              >
+              <div id="amount-error" class="error-msg">
+                <span role="img" aria-label="Error">⚠</span> Enter an amount greater than 0.
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="expense-date">Date <span aria-hidden="true">*</span></label>
+              <span id="date-hint" class="hint">Transaction date.</span>
+              <input
+                type="date"
+                id="expense-date"
+                name="date"
+                required
+                aria-describedby="date-hint"
+                data-error="date-error"
+              >
+              <div id="date-error" class="error-msg">
+                <span role="img" aria-label="Error">⚠</span> Select a valid date.
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-with-action">
+              <label for="expense-category">Category <span aria-hidden="true">*</span></label>
+              <button type="button" id="ai-categorize-btn" class="btn btn-inline">Auto-Categorize</button>
+            </div>
+            <select id="expense-category" name="category" required></select>
+          </div>
+
+          <div class="field">
+            <label for="expense-notes">Notes (optional)</label>
+            <textarea id="expense-notes" name="notes" rows="2" maxlength="200"></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Add Expense</button>
+        </form>
+      </section>
+
+      <!-- Gemini AI Insights & Category Breakdown -->
+      <section aria-labelledby="insights-heading" class="panel">
+        <div class="panel-header">
+          <h2 id="insights-heading">AI Insights &amp; Breakdown</h2>
+          <button type="button" id="ai-insights-btn" class="btn btn-secondary">Analyze with Gemini</button>
+        </div>
+
+        <div id="ai-insights-box" class="insights-box" role="status" aria-live="polite">
+          Add expenses and click <strong>Analyze with Gemini</strong> (or set your Google AI Studio API key in Settings) for personalized spending insights.
+        </div>
+
+        <h3 class="sub-heading">Spending by Category</h3>
+        <ul id="category-breakdown" class="breakdown-list"></ul>
+      </section>
+    </div>
+
+    <!-- Search, Filter & Expense Ledger Table -->
+    <section aria-labelledby="ledger-heading" class="panel ledger-panel">
+      <div class="panel-header">
+        <h2 id="ledger-heading">Expense Ledger</h2>
+        <span id="ledger-count-label" class="muted-text">0 items shown</span>
+      </div>
+
+      <search>
+        <form id="filter-form" class="filter-bar" aria-label="Filter expenses">
+          <div class="field">
+            <label for="filter-query">Search</label>
+            <input
+              type="search"
+              id="filter-query"
+              name="query"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Title or notes..."
+            >
+          </div>
+          <div class="field">
+            <label for="filter-category">Category</label>
+            <select id="filter-category" name="category"></select>
+          </div>
+          <div class="field">
+            <label for="filter-sort">Sort by</label>
+            <select id="filter-sort" name="sort">
+              <option value="date-desc">Newest first</option>
+              <option value="date-asc">Oldest first</option>
+              <option value="amount-desc">Highest amount</option>
+              <option value="amount-asc">Lowest amount</option>
+            </select>
+          </div>
+          <div class="filter-actions">
+            <button type="button" id="reset-filters-btn" class="btn btn-secondary">Reset</button>
+          </div>
+        </form>
+      </search>
+
+      <div tabindex="0" role="region" aria-labelledby="expenses-table-caption" class="table-wrapper">
+        <table id="expenses-table">
+          <caption id="expenses-table-caption" class="visually-hidden">Recorded expenses ledger</caption>
+          <thead>
+            <tr>
+              <th scope="col">Expense</th>
+              <th scope="col">Category</th>
+              <th scope="col">Date</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="expenses-tbody"></tbody>
+        </table>
+      </div>
+      <p id="empty-state" class="empty-state" hidden>No matching expenses found. Add one above or load demo data.</p>
+    </section>
+  </main>
+
+  <!-- Edit Expense Modal -->
+  <dialog id="edit-dialog" closedby="any" aria-labelledby="edit-dialog-title">
+    <form id="edit-form" method="dialog" novalidate>
+      <div class="dialog-header">
+        <h1 id="edit-dialog-title">Edit Expense</h1>
+        <button type="submit" value="cancel" class="btn btn-icon" aria-label="Close edit dialog">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-id" name="id">
+
+      <div class="field">
+        <label for="edit-title">Title <span aria-hidden="true">*</span></label>
+        <input type="text" id="edit-title" name="title" required maxlength="80" autofocus data-error="edit-title-error">
+        <div id="edit-title-error" class="error-msg">
+          <span role="img" aria-label="Error">⚠</span> Enter an expense title.
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="edit-amount">Amount ($) <span aria-hidden="true">*</span></label>
+          <input type="number" id="edit-amount" name="amount" required min="0.01" step="0.01" inputmode="decimal" data-error="edit-amount-error">
+          <div id="edit-amount-error" class="error-msg">
+            <span role="img" aria-label="Error">⚠</span> Enter an amount greater than 0.
+          </div>
+        </div>
+        <div class="field">
+          <label for="edit-date">Date <span aria-hidden="true">*</span></label>
+          <input type="date" id="edit-date" name="date" required data-error="edit-date-error">
+          <div id="edit-date-error" class="error-msg">
+            <span role="img" aria-label="Error">⚠</span> Select a valid date.
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="edit-category">Category <span aria-hidden="true">*</span></label>
+        <select id="edit-category" name="category" required></select>
+      </div>
+
+      <div class="field">
+        <label for="edit-notes">Notes</label>
+        <textarea id="edit-notes" name="notes" rows="2" maxlength="200"></textarea>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" value="save" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Confirmation Modal -->
+  <dialog id="delete-dialog" closedby="any" aria-labelledby="delete-dialog-title">
+    <form method="dialog">
+      <h1 id="delete-dialog-title">Delete this expense?</h1>
+      <p id="delete-dialog-desc" class="muted-text">This action cannot be undone.</p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>Cancel</button>
+        <button type="submit" value="delete" class="btn btn-danger">Delete Expense</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Google AI Studio & Theme Settings Modal -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <form id="settings-form" method="dialog">
+      <div class="dialog-header">
+        <h1 id="settings-dialog-title">AI &amp; Theme Settings</h1>
+        <button type="submit" value="cancel" class="btn btn-icon" aria-label="Close settings dialog">✕</button>
+      </div>
+
+      <div class="field">
+        <label for="gemini-api-key">Google AI Studio Gemini API Key</label>
+        <span id="key-hint" class="hint">Stored only in your browser's localStorage. Leave blank to use offline keyword categorization.</span>
+        <input
+          type="password"
+          id="gemini-api-key"
+          name="apiKey"
+          autocomplete="off"
+          aria-describedby="key-hint"
+          placeholder="AIza..."
+          autofocus
+        >
+      </div>
+
+      <div class="field">
+        <label for="gemini-model">Gemini Model</label>
+        <select id="gemini-model" name="model">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+          <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+        </select>
+      </div>
+
+      <fieldset class="theme-fieldset">
+        <legend>Color Theme</legend>
+        <div class="radio-group">
+          <label class="radio-label">
+            <input type="radio" name="theme" value="system">
+            <span id="system-theme-label">System</span>
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="theme" value="light">
+            <span>Light</span>
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="theme" value="dark">
+            <span>Dark</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="dialog-actions">
+        <button type="button" id="clear-key-btn" class="btn btn-secondary">Clear API Key</button>
+        <button type="submit" value="save" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="status-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

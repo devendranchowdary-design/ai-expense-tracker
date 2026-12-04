@@ -1,0 +1,18 @@
+{
+  "name": "ai-expense-tracker",
+  "version": "1.0.0",
+  "description": "A CRUD Expense Tracker web application with Google AI Studio (Gemini API) smart categorization and spending insights.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "expense-tracker",
+    "crud",
+    "google-ai-studio",
+    "gemini-api",
+    "web-app"
+  ],
+  "license": "MIT"
+}
