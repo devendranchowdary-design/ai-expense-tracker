@@ -222,3 +222,26 @@ export function getDemoExpenses() {
     },
   ];
 }
+
+/**
+ * Evaluate current spending against a positive monthly budget limit.
+ * @param {Array} expenses
+ * @param {number} monthlyLimit
+ * @returns {{limit: number, spent: number, remaining: number, percentUsed: number, overBudget: boolean}}
+ */
+export function computeBudgetStatus(expenses, monthlyLimit) {
+  const limit = Number(monthlyLimit);
+  if (!Number.isFinite(limit) || limit <= 0) {
+    throw new Error("Monthly budget limit must be a positive number.");
+  }
+  const { total } = computeSummary(expenses);
+  const remaining = Math.round((limit - total) * 100) / 100;
+  const percentUsed = Math.round((total / limit) * 1000) / 10;
+  return {
+    limit: Math.round(limit * 100) / 100,
+    spent: total,
+    remaining,
+    percentUsed,
+    overBudget: total > limit,
+  };
+}

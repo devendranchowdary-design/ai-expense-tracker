@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  computeBudgetStatus,
   computeSummary,
   createExpense,
   deleteExpense,
@@ -93,4 +94,19 @@ test("Gemini helpers format requests and parse responses safely", async () => {
     }),
   });
   assert.match(insights, /Education/);
+});
+
+test("computeBudgetStatus tracks remaining budget and overspend flag", () => {
+  const expenses = [
+    { title: "Rent", amount: 400, category: "Housing & Utilities", date: "2026-12-01" },
+    { title: "Books", amount: 150, category: "Education", date: "2026-12-02" },
+  ];
+  const under = computeBudgetStatus(expenses, 600);
+  assert.equal(under.spent, 550);
+  assert.equal(under.remaining, 50);
+  assert.equal(under.overBudget, false);
+
+  const over = computeBudgetStatus(expenses, 500);
+  assert.equal(over.remaining, -50);
+  assert.equal(over.overBudget, true);
 });
